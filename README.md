@@ -45,6 +45,8 @@ never shown). Search ignores case, accents, Arabic harakat, tatweel and alef/ya 
 | `GET /concepts/{id}` | `keywords.read` | The concept with every label |
 | `GET /concepts/{id}/jsonld?language=` | `keywords.read` | `{ id, name, jsonLd }`: the concept as schema.org JSON-LD, ready for a page's `about` or `mentions` |
 | `POST /concepts` `{ type, labels, slug?, description?, sameAs?, related? }` | `keywords.manage` | 201; a slug given and taken is a 409 |
+| `GET /concepts/new?name=&language=&type=&lookUp=` | `keywords.manage` | Before creating a concept from a suggested name: the concepts to reuse and the `sameAs` candidates (see below) |
+| `POST /concepts/from-name` `{ name, language, type, sameAs?, labels?, description?, allowDuplicate? }` | `keywords.manage` | 201; a concept with the same name, or linking to one of these links, is a 409 unless `allowDuplicate` |
 | `PUT /concepts/{id}` `{ version, values }` | `keywords.manage` | 409 if the concept changed since `version`; no slug keeps the current one |
 | `POST /concepts/{id}/retire`, `POST /concepts/{id}/restore` `{ version }` | `keywords.manage` | Retire it, or bring it back |
 
@@ -89,6 +91,50 @@ It searches in any language, shows each concept's other names, and lets a `keywo
 a new concept on the spot. `suggestions` (at most 20 names, an AI's keywords for instance) are shown as chips above
 the results: clicking one searches for that name and matches it (`POST /concepts/match`), its concepts first; when
 nothing matches, it offers to add the name as a new concept. The user still chooses: nothing is picked for them. Keep the id and the name you got: the name is a snapshot for display, the id is the link.
+
+### Creating a concept from a suggested name
+
+Module.Seo's keyword suggestions and Module.Ai's offer *names* that are not concepts yet. They open the
+**create-concept dialog** with the name; the editor checks what is there already, says which thing it is, and creates
+it with its type and `sameAs` links confirmed:
+
+```
+IModuleDialogs.ShowAsync("Module.Keywords/create-concept", parameters)
+parameters  { name: "القاهرة", language?: "ar", type?: "City", description?: "…" }   type, description: the caller's guesses
+result      { ids: ["12"], concepts: [{ id, name, type, slug }], created: true }      created false: an existing one was chosen
+```
+
+Check `IsAvailable` first. The dialog needs `keywords.manage`; without it, it says so and shows the name to copy.
+
+`GET /concepts/new?name=&language=` answers what creating it would meet:
+
+- `existing`: the active concepts with a name like it (as `POST /concepts/match` ranks them; `sameName` when a shown
+  name is the name, in any language) and those linking to one of the candidates' Wikidata items (`sameItem`): the
+  dialog offers **Use this** for each.
+- `lookup`: `{ source: "wikidata", answered, problem?, candidates }`. Each candidate is a Wikidata item: `id` (Q85),
+  `url`, its `label` and `description` in the language, its `labels` and `descriptions` in English and Arabic, its
+  Wikipedia articles (`links`), the schema.org `type` its "instance of" suggests, and `conceptId` when a concept
+  already links to it.
+- `type`: the caller's type, else the first candidate's, else `Thing`.
+
+The editor picks a candidate (or none), keeps or drops each link, checks the type, the names in English and Arabic
+(filled from the item's labels) and the description, and clicks Create: `POST /concepts/from-name`. The name becomes the
+preferred label in its language; `labels` adds the others (a second preferred name in the same language becomes an
+alternate one). A concept with the same shown name, or linking to one of the `sameAs` links, is a 409 that names it;
+`allowDuplicate: true` ("another thing with the same name": Jordan the country and Jordan the river) creates it anyway.
+
+The lookup runs on the server only, never in the browser: Wikidata's `wbsearchentities` (the name in its language),
+`wbgetentities` (labels, descriptions, Wikipedia articles) and `wbgetclaims` (P31), with a generic User-Agent that
+names the software, not a person, one time limit for all of them, and the answer kept in memory per name and language.
+A failure or a timeout is an answer too (`answered: false` and why), and the dialog asks for the links by hand.
+
+| Setting (Host Modules page) | Default | |
+| --- | --- | --- |
+| `Keywords:SameAs:Enabled` | `true` | `false` where the server has no way out to the internet |
+| `Keywords:SameAs:TimeoutSeconds` | `6` | All of one lookup's requests together |
+| `Keywords:SameAs:CacheMinutes` | `60` | How long an answer is kept (a failure: one minute) |
+| `Keywords:SameAs:Languages` | `en,ar` | The labels, descriptions and Wikipedia articles each candidate carries, besides the name's language |
+| `Keywords:SameAs:UserAgent`, `Keywords:SameAs:Endpoint` | the module's name and project URL; Wikidata's API | |
 
 ## Building
 

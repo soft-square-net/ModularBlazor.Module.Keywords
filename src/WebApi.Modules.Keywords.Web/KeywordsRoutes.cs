@@ -22,6 +22,8 @@ public sealed class KeywordsRoutes : ICarterModule
         Concepts.Get.Map(concepts);
         Concepts.JsonLd.Map(concepts);
         Concepts.Create.Map(concepts);
+        Concepts.PrepareNew.Map(concepts);
+        Concepts.CreateFromName.Map(concepts);
         Concepts.Edit.Map(concepts);
         Concepts.Retire.Map(concepts);
         Concepts.Restore.Map(concepts);

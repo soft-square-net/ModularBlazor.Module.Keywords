@@ -16,24 +16,7 @@ public sealed class CreateConceptHandler(IRepository<Concept> concepts, IAccessS
     {
         if (access.UserId is not { Length: > 0 } me) return Result<ConceptDto>.Unauthorized("Sign in first.");
 
-        var values = command.Values;
-        var concept = Concept.Create(values, me, clock.GetUtcNow());
-        if (values.Slug is { Length: > 0 })
-        {
-            if (await concepts.AnyAsync(new ConceptBySlugSpec(concept.Slug), ct))
-                return Result<ConceptDto>.Conflict($"The slug '{concept.Slug}' is taken.");
-        }
-        else
-        {
-            var free = ConceptResults.FreeSlug(concept.Slug, await concepts.ListAsync(new SlugsLikeSpec(concept.Slug), ct));
-            if (free != concept.Slug) concept = Concept.Create(values with { Slug = free }, me, clock.GetUtcNow());
-        }
-
-        var missing = await ConceptChecks.MissingAsync(concepts, concept.Related, ct);
-        if (missing.Count > 0) return Result<ConceptDto>.Invalid(ConceptChecks.MissingError(missing));
-
-        await concepts.AddAsync(concept, ct);
-        return ConceptDto.From(concept, await ConceptLookup.RefsAsync(concepts, concept.Related, null, ct));
+        return await ConceptCreation.CreateAsync(concepts, command.Values, me, clock.GetUtcNow(), ct);
     }
 }
 

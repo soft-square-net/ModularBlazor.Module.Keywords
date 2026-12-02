@@ -13,7 +13,7 @@ public static class ServiceConfigs
     public static IServiceCollection AddServiceConfigs(this IServiceCollection services, IConfiguration settings)
     {
         services.Configure<KeywordsOptions>(settings.GetSection("Keywords"));
-        services.AddInfrastructureServices();
+        services.AddInfrastructureServices(settings);
 
         // Services shared by several use cases go here (AddScoped<...>()); handlers themselves need no registration.
 

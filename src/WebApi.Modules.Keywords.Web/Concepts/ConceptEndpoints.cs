@@ -97,6 +97,33 @@ public sealed class Create : IEndpoint
         (await sender.Send(new CreateConceptCommand(values), ct)).ToCreatedResult(concept => $"concepts/{concept.Id}");
 }
 
+/// <summary>GET /concepts/new?name=&amp;language=&amp;type=&amp;lookUp=: before creating a concept from a suggested name.</summary>
+public sealed class PrepareNew : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder concepts) =>
+        concepts.MapGet("/new", HandleAsync)
+            .RequirePermission(KeywordsPermissions.Manage)
+            .WithName("Keywords_PrepareNewConcept")
+            .WithSummary("Before creating a concept from a suggested name: the concepts with a name like it or linking to the same Wikidata item (to reuse), and the sameAs candidates Wikidata gives for it (labels in English and Arabic, Wikipedia articles, a type guess).");
+
+    private static async Task<Results<Ok<NewConceptDto>, ProblemHttpResult>> HandleAsync(string name, ISender sender, CancellationToken ct,
+        string? language = null, string? type = null, bool lookUp = true) =>
+        (await sender.Send(new PrepareNewConceptQuery(name, language ?? "en", type, lookUp), ct)).ToOkResult();
+}
+
+/// <summary>POST /concepts/from-name: create a concept from a suggested name, once confirmed; 201 with it.</summary>
+public sealed class CreateFromName : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder concepts) =>
+        concepts.MapPost("/from-name", HandleAsync)
+            .RequirePermission(KeywordsPermissions.Manage)
+            .WithName("Keywords_CreateConceptFromName")
+            .WithSummary("Create a concept from a suggested name: the name is its preferred label in the language, with the other names, sameAs links and type confirmed. 409 when a concept has the same name or links to one of these links, unless allowDuplicate.");
+
+    private static async Task<Results<Created<ConceptDto>, ProblemHttpResult>> HandleAsync(NewConceptRequest body, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new CreateConceptFromNameCommand(body), ct)).ToCreatedResult(concept => $"concepts/{concept.Id}");
+}
+
 /// <summary>PUT /concepts/{id}: replace a concept's values; the body carries the version the caller read.</summary>
 public sealed class Edit : IEndpoint
 {
