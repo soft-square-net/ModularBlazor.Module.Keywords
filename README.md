@@ -84,13 +84,27 @@ Other client modules open it with `IModuleDialogs.ShowAsync("Module.Keywords/pic
 ```
 parameters  { multiple?: bool, selected?: ["1"], type?: "Place", language?: "ar", exclude?: ["7"],
               suggestions?: ["القاهرة", "Messi"] }
-result      { ids: ["1", "4"], concepts: [{ id, name, type, slug }] }   in the order chosen; nothing when cancelled
+result      { ids: ["1", "4"], items: [{ id, text, detail }], concepts: [{ id, name, type, slug }] }
+            in the order chosen; nothing when cancelled
 ```
+
+The dialog provides `picker:keyword` and `picker:concept` (`PickerCapabilities`), so a caller that only needs "a keyword
+picker" finds it without naming this module: `Dialogs.FindProvider(PickerCapabilities.Keyword)` or
+`Dialogs.PickAsync(PickerCapabilities.Keyword, new PickerParameters(Multiple: true))`. `items` is the platform's picker
+shape (text = the name, detail = the schema.org type), next to `concepts`.
 
 It searches in any language, shows each concept's other names, and lets a `keywords.manage` user add a missing name as
 a new concept on the spot. `suggestions` (at most 20 names, an AI's keywords for instance) are shown as chips above
 the results: clicking one searches for that name and matches it (`POST /concepts/match`), its concepts first; when
 nothing matches, it offers to add the name as a new concept. The user still chooses: nothing is picked for them. Keep the id and the name you got: the name is a snapshot for display, the id is the link.
+
+### Lookups
+
+The module declares a lookup (`KeywordsLookups`) that the host serves under `/api/keywords/lookups/concepts` and lists
+in the lookup catalog as `keywords.concepts`, so the platform's `LookupAutocomplete` and `LookupPicker` (and a
+DynamicFields Lookup property) can use concepts without a reference to this module. Key = the concept id, text = the
+preferred name in the request's language (`en`, `ar`), else the main name; searched on the main, English and Arabic
+names and the slug; filter and column `Type`. Active concepts only. Needs `keywords.read`.
 
 ### Creating a concept from a suggested name
 

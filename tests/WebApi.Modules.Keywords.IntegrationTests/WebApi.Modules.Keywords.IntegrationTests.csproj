@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi.Modules.Keywords.Infrastructure\WebApi.Modules.Keywords.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.Keywords.UseCases\WebApi.Modules.Keywords.UseCases.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Keywords.Web\WebApi.Modules.Keywords.Web.csproj" />
   </ItemGroup>
 
 </Project>

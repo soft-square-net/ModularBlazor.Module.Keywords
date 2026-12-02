@@ -8,7 +8,7 @@ public static class KeywordsDialogs
 {
     /// <summary>
     /// Choose concepts. Parameters <c>{ multiple?: bool, selected?: [ids], type?: "Person", language?: "ar",
-    /// exclude?: [ids], suggestions?: [names] }</c>; result <c>{ ids: [...], concepts: [{ id, name, type, slug }] }</c>,
+    /// exclude?: [ids], suggestions?: [names] }</c>; result <c>{ ids: [...], items: [{ id, text, detail }], concepts: [{ id, name, type, slug }] }</c>,
     /// ids as strings, in the order chosen. <c>type</c> offers only that schema.org type; <c>language</c> names them in
     /// that language; <c>suggestions</c> are names shown as chips (an AI's keywords): a click searches for one and
     /// matches it (<c>POST /concepts/match</c>), and offers to add it as a new concept when nothing matches. Nothing is
