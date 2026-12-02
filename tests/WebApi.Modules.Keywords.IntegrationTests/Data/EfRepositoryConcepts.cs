@@ -38,6 +38,27 @@ public sealed class EfRepositoryConcepts : IDisposable
     }
 
     [Fact]
+    public async Task FindsTheActiveConceptsLinkingToAnItem()
+    {
+        await using (var context = _database.For("acme"))
+        {
+            var repository = new EfRepository<Concept>(context);
+            await repository.AddAsync(Concept.Create(new ConceptValues("City", [new("en", "Cairo")], SameAs: ["https://www.wikidata.org/wiki/Q85"]), "user-1", Now), Ct);
+            await repository.AddAsync(Concept.Create(new ConceptValues("Thing", [new("en", "Other")], SameAs: ["https://www.wikidata.org/wiki/Q850"]), "user-1", Now), Ct);
+            var retired = Concept.Create(new ConceptValues("City", [new("en", "Old Cairo")], SameAs: ["http://www.wikidata.org/wiki/Q85"]), "user-1", Now);
+            retired.Retire(Now);
+            await repository.AddAsync(retired, Ct);
+        }
+        await using (var globex = _database.For("globex"))
+            await new EfRepository<Concept>(globex).AddAsync(Concept.Create(new ConceptValues("City", [new("en", "Cairo")], SameAs: ["https://www.wikidata.org/wiki/Q85"]), "user-1", Now), Ct);
+
+        await using var acme = _database.For("acme");
+        var concepts = new EfRepository<Concept>(acme);
+        (await concepts.ListAsync(new ConceptsWithSameAsSpec("http://www.wikidata.org/wiki/Q85"), Ct)).Select(c => c.Name).ShouldBe(["Cairo"]);
+        (await concepts.ListAsync(new ConceptsWithSameAsSpec("https://www.wikidata.org/wiki/Q8"), Ct)).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task SearchFindsAnyLabelWhateverTheArabicForm()
     {
         await AddAsync("Person", "acme", new LabelValue("en", "Ahmed Zewail"), new LabelValue("ar", "أحمد زويل"));

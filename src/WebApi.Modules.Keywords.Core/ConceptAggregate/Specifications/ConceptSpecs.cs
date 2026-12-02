@@ -59,6 +59,23 @@ public sealed class ConceptsPageSpec : Specification<Concept>
 }
 
 /// <summary>
+/// The active concepts whose <c>sameAs</c> links hold <paramref name="url"/>, http or https (compared on the stored
+/// JSON up to the closing quote, so <c>…/wiki/Q615</c> finds Q615 and not Q6150), with their labels, untracked.
+/// </summary>
+public sealed class ConceptsWithSameAsSpec : Specification<Concept>
+{
+    public ConceptsWithSameAsSpec(string url)
+    {
+        var tail = "//" + url.Split("//", 2)[^1] + "\"";
+        Query.Where(c => c.Status == ConceptStatus.Active && c.SameAsJson.Contains(tail))
+            .OrderBy(c => c.Id)
+            .Include(c => c.Labels)
+            .Take(5)
+            .AsNoTracking();
+    }
+}
+
+/// <summary>
 /// The active concepts with a label whose search key contains <paramref name="stem"/> (<see cref="MatchKey.Stem"/>),
 /// with their labels, untracked, at most <paramref name="take"/>: the candidates a name is matched against.
 /// </summary>

@@ -1,0 +1,302 @@
+@attribute [ClientDialog(KeywordsDialogs.CreateConcept, Title = "New keyword", MaxWidth = "720px")]
+@inherits KeywordsPageBase
+
+@*
+  Dialog "Module.Keywords/create-concept" (see KeywordsDialogs.CreateConcept): create a concept from a suggested name
+  (Module.Seo's keyword suggestions, Module.Ai's), or reuse the one already there.
+    parameters  { name: string, language?: "ar", type?: "Person", description?: string }
+    result      { ids: [id], concepts: [{ id, name, type, slug }], created: bool }
+  On open it asks GET /concepts/new: the concepts with a name like it, or linking to the same Wikidata item ("Use
+  this" answers with that one), and the sameAs candidates Wikidata gives (looked up by the server). The editor picks
+  one (or none), keeps or drops its links, checks the type and the names in English and Arabic, then Create
+  (POST /concepts/from-name). A same-name conflict asks once more ("another thing with the same name").
+  Needs keywords.manage; without it the dialog says so and shows the name to copy.
+*@
+
+<div class="mud-dialog-content kw-picker kw-create">
+  <form class="kw-create-name" @onsubmit="PrepareAsync" @onsubmit:preventDefault>
+    <div class="mud-input-wrapper mud-input-wrapper--dense kw-picker-query">
+      <input class="mud-input-slot" @bind="_name" maxlength="200" aria-label="@L["Name"]" dir="@(KeywordsUi.IsRtl(_language) ? "rtl" : "auto")" />
+    </div>
+    <div class="mud-input-wrapper mud-input-wrapper--dense kw-label-language">
+      <input class="mud-input-slot" list="kw-create-languages" @bind="_language" maxlength="16" aria-label="@L["Language of the name"]" />
+    </div>
+    <datalist id="kw-create-languages">
+      @foreach (var (tag, label) in KeywordsUi.CommonLanguages) { <option value="@tag">@label</option> }
+    </datalist>
+    <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@Busy">@L["Look up"]</button>
+  </form>
+
+  @if (_forbidden)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">
+      @L["Creating keywords needs the keywords.manage permission. Copy the name and ask someone who has it:"] <code>@_name</code>
+    </p>
+  }
+  else if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_prepared is { } p)
+  {
+    @if (p.Existing.Count > 0)
+    {
+      <section aria-labelledby="kw-create-existing">
+        <h3 id="kw-create-existing" class="mud-typography mud-typography-subtitle2">@L["Already in Keywords"]</h3>
+        <ul class="kw-picker-results">
+          @foreach (var item in p.Existing)
+          {
+            var e = item;
+            <li class="@(e.SameName || e.SameItem ? "kw-on" : "")">
+              <span class="kw-picker-name">
+                <strong>@e.Name</strong>
+                <span class="mn-chip">@KeywordsUi.TypeLabel(e.Type, _types)</span>
+                @if (e.SameName) { <span class="mn-chip kw-warn">@L["same name"]</span> }
+                @if (e.SameItem) { <span class="mn-chip kw-warn">@L["same Wikidata item"]</span> }
+                <code class="mn-muted">@e.Slug</code>
+                @if (e.Description is { Length: > 0 } d) { <span class="kw-picker-description mn-muted">@d</span> }
+              </span>
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small kw-create-use"
+                      @onclick="() => Reuse(e.Id, e.Name, e.Type, e.Slug)">@L["Use this"]</button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <section aria-labelledby="kw-create-sameas">
+      <h3 id="kw-create-sameas" class="mud-typography mud-typography-subtitle2">@L["Which one is it?"]</h3>
+      @if (!p.Lookup.Answered)
+      {
+        <p class="mud-typography mud-typography-body2 mn-muted">@L["No candidates: {0} Add its links by hand below.", p.Lookup.Problem ?? ""]</p>
+      }
+      else if (p.Lookup.Candidates.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 mn-muted">@L["Wikidata has nothing named \"{0}\". Add its links by hand below, if it has any.", p.Name]</p>
+      }
+      <ul class="kw-picker-results" role="radiogroup">
+        @foreach (var item in p.Lookup.Candidates)
+        {
+          var c = item;
+          var on = _chosen?.Id == c.Id;
+          <li role="radio" aria-checked="@(on ? "true" : "false")" class="@(on ? "kw-on" : "")" @onclick="() => Choose(c)">
+            <input type="radio" name="kw-create-candidate" checked="@on" tabindex="-1" aria-hidden="true" />
+            <span class="kw-picker-name">
+              <strong>@c.Label</strong>
+              @if (c.Type is { } t) { <span class="mn-chip">@KeywordsUi.TypeLabel(t, _types)</span> }
+              <a href="@c.Url" target="_blank" rel="noopener nofollow" @onclick:stopPropagation="true">@c.Id</a>
+              @foreach (var link in c.Links)
+              {
+                <a href="@link.Url" target="_blank" rel="noopener nofollow" @onclick:stopPropagation="true">@($"{link.Language}.wikipedia")</a>
+              }
+              @if (c.Description is { Length: > 0 } d) { <span class="kw-picker-description mn-muted">@d</span> }
+              @if (c.ConceptId is { } linked)
+              {
+                <span class="kw-picker-description mn-error">@L["Concept {0} links to it already.", linked]</span>
+              }
+            </span>
+            @if (c.ConceptId is { } id && p.Existing.FirstOrDefault(e => e.Id == id) is { } existing)
+            {
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small kw-create-use"
+                      @onclick="() => Reuse(existing.Id, existing.Name, existing.Type, existing.Slug)" @onclick:stopPropagation="true">@L["Use it"]</button>
+            }
+          </li>
+        }
+        @if (p.Lookup.Candidates.Count > 0)
+        {
+          <li role="radio" aria-checked="@(_chosen is null ? "true" : "false")" class="@(_chosen is null ? "kw-on" : "")" @onclick="() => Choose(null)">
+            <input type="radio" name="kw-create-candidate" checked="@(_chosen is null)" tabindex="-1" aria-hidden="true" />
+            <span class="kw-picker-name">@L["None of these"]</span>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section aria-labelledby="kw-create-new" class="kw-create-new">
+      <h3 id="kw-create-new" class="mud-typography mud-typography-subtitle2">@L["The new keyword"]</h3>
+      <div class="kw-label">
+        <span class="mn-muted">@L["Type"]</span>
+        <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select kw-create-wide">
+          <select class="mud-input-slot" @bind="_type" aria-label="@L["Type of the new concept"]">
+            @foreach (var t in _types) { <option value="@t.Name">@KeywordsUi.Indent(t, _types)@t.Label</option> }
+          </select>
+        </div>
+      </div>
+      <div class="kw-label">
+        <code>@p.Language</code>
+        <span class="kw-create-wide" dir="@(KeywordsUi.IsRtl(p.Language) ? "rtl" : "auto")"><strong>@p.Name</strong></span>
+      </div>
+      @foreach (var row in _otherNames)
+      {
+        var r = row;
+        <div class="kw-label">
+          <code>@r.Language</code>
+          <div class="mud-input-wrapper mud-input-wrapper--dense kw-create-wide">
+            <input class="mud-input-slot" @bind="r.Text" maxlength="200" dir="@(KeywordsUi.IsRtl(r.Language) ? "rtl" : "auto")"
+                   aria-label="@L["Name in {0}", r.Language]" placeholder="@L["Its name in {0} (optional)", r.Language]" />
+          </div>
+        </div>
+      }
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="kw-create-description">@L["Description"]</label>
+        <div class="mud-input-wrapper"><textarea id="kw-create-description" class="mud-input-slot" rows="2" maxlength="1000" @bind="_description"></textarea></div>
+      </div>
+      <div class="mud-input-control">
+        <span class="mud-input-label">@L["Same as"]</span>
+        @foreach (var link in _links)
+        {
+          var l = link;
+          <label class="mn-check kw-create-link"><input type="checkbox" @bind="l.Keep" /> <span dir="ltr">@l.Url</span></label>
+        }
+        <div class="mud-input-wrapper"><textarea class="mud-input-slot" rows="2" spellcheck="false" dir="ltr" @bind="_moreLinks"
+                  aria-label="@L["Other links, one per line"]" placeholder="@L["Other links, one per line (its official site, its profiles)"]"></textarea></div>
+      </div>
+      @if (_conflict is not null)
+      {
+        <p class="mud-typography mud-typography-body2 mn-error" role="alert">@_conflict</p>
+        <label class="mn-check"><input type="checkbox" @bind="_allowDuplicate" /> @L["It is another thing with the same name: create it anyway"]</label>
+      }
+    </section>
+  }
+  else if (Busy)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Looking it up…"]</p>
+  }
+</div>
+<div class="mud-dialog-actions">
+  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
+  <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="CreateAsync"
+          disabled="@(Busy || _prepared is null || (_conflict is not null && !_allowDuplicate))">@L["Create"]</button>
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  /// <summary>The caller's parameters (web JSON).</summary>
+  private sealed record Parameters(string? Name, string? Language, string? Type, string? Description);
+
+  private sealed class NameRow
+  {
+    public string Language { get; set; } = "";
+    public string Text { get; set; } = "";
+  }
+
+  private sealed class LinkRow
+  {
+    public string Url { get; set; } = "";
+    public bool Keep { get; set; } = true;
+  }
+
+  /// <summary>The languages a new keyword is named in besides the name's own: the newsroom's two.</summary>
+  private static readonly string[] NameLanguages = ["en", "ar"];
+
+  private IReadOnlyList<ConceptType> _types = [];
+  private NewConceptDto? _prepared;
+  private SameAsCandidateDto? _chosen;
+  private string _name = "";
+  private string _language = "en";
+  private string? _callerType;
+  private string? _callerDescription;
+  private string _type = "Thing";
+  private string? _description;
+  private string? _moreLinks;
+  private List<NameRow> _otherNames = [];
+  private List<LinkRow> _links = [];
+  private bool _forbidden;
+  private string? _conflict;
+  private bool _allowDuplicate;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    var parameters = Dialog.GetParameters<Parameters>();
+    _name = parameters?.Name?.Trim() ?? "";
+    _language = string.IsNullOrWhiteSpace(parameters?.Language) ? "en" : parameters.Language.Trim();
+    _callerType = string.IsNullOrWhiteSpace(parameters?.Type) ? null : parameters.Type.Trim();
+    _callerDescription = string.IsNullOrWhiteSpace(parameters?.Description) ? null : parameters.Description.Trim();
+    await RunAsync(async () => _types = await Api.ListConceptTypesAsync(), toast: false);
+    if (_name.Length > 0) await PrepareAsync();
+  }
+
+  /// <summary>Asks the server what is there already and what Wikidata knows of the name.</summary>
+  private async Task PrepareAsync()
+  {
+    var name = _name.Trim();
+    if (name.Length == 0) return;
+    _forbidden = false;
+    _conflict = null;
+    _allowDuplicate = false;
+    NewConceptDto? prepared = null;
+    var ok = await RunAsync(async () =>
+    {
+      try { prepared = await Api.PrepareNewConceptAsync(name, _language.Trim(), _callerType); }
+      catch (KeywordsApiException forbidden) when (forbidden.StatusCode == 403) { _forbidden = true; }
+    }, toast: false);
+    if (!ok || prepared is null) { _prepared = null; return; }
+
+    _prepared = prepared;
+    _name = prepared.Name;
+    _language = prepared.Language;
+    _type = prepared.Type;
+    Choose(null); // nothing is linked until the editor says which one it is
+  }
+
+  /// <summary>A candidate chosen (or none): its links, its names in English and Arabic, its description and type fill the form.</summary>
+  private void Choose(SameAsCandidateDto? candidate)
+  {
+    if (_prepared is not { } p) return;
+    _chosen = candidate;
+    _links = candidate is null ? [] : [new LinkRow { Url = candidate.Url }, .. candidate.Links.Select(l => new LinkRow { Url = l.Url })];
+    _otherNames = [.. NameLanguages.Where(l => !SameLanguage(l, p.Language)).Select(l => new NameRow
+    {
+      Language = l,
+      Text = candidate?.Labels.TryGetValue(l, out var label) == true ? label : _otherNames.FirstOrDefault(r => r.Language == l)?.Text ?? ""
+    })];
+    _description = _callerDescription ?? (candidate is null ? null
+      : candidate.Descriptions.TryGetValue(p.Language.Split('-')[0], out var d) ? d : candidate.Description);
+    if (_callerType is null && candidate?.Type is { } type) _type = type;
+    _conflict = null;
+    _allowDuplicate = false;
+  }
+
+  private static bool SameLanguage(string a, string b) =>
+    string.Equals(a.Split('-')[0], b.Split('-')[0], StringComparison.OrdinalIgnoreCase);
+
+  private async Task CreateAsync()
+  {
+    if (_prepared is not { } p) return;
+    var request = new NewConceptRequest
+    {
+      Name = p.Name,
+      Language = p.Language,
+      Type = _type,
+      Description = string.IsNullOrWhiteSpace(_description) ? null : _description.Trim(),
+      Labels = [.. _otherNames.Where(r => r.Text.Trim().Length > 0).Select(r => new LabelValue { Language = r.Language, Text = r.Text.Trim(), Kind = LabelKind.Preferred })],
+      SameAs = [.. _links.Where(l => l.Keep).Select(l => l.Url)
+        .Concat((_moreLinks ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))],
+      AllowDuplicate = _allowDuplicate
+    };
+    ConceptDto? created = null;
+    await RunAsync(async () =>
+    {
+      try { created = await Api.CreateConceptFromNameAsync(request); }
+      catch (KeywordsApiException conflict) when (conflict.StatusCode == 409 && !_allowDuplicate && conflict.Response?.Contains("allowDuplicate") == true)
+      {
+        _conflict = Describe(conflict);
+      }
+    }, toast: false);
+    if (created is null) return;
+    await MudTail.ToastAsync(L["Created \"{0}\".", created.Name], "success");
+    Close(created.Id, created.Name, created.Type, created.Slug, created: true);
+  }
+
+  private void Reuse(int id, string name, string type, string slug) => Close(id, name, type, slug, created: false);
+
+  private void Close(int id, string name, string type, string slug, bool created) => Dialog.Close(new
+  {
+    ids = new[] { id.ToString() },
+    concepts = new[] { new { id = id.ToString(), name, type, slug } },
+    created
+  });
+}

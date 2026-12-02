@@ -49,3 +49,11 @@
 .kw-picker-description { flex-basis: 100%; font-size: 0.8125rem; }
 .kw-picker-new summary { cursor: pointer; color: var(--mud-palette-primary); }
 .kw-picker-new-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; gap: 8px; align-items: center; margin-top: 8px; }
+/* The create-concept dialog (Module.Keywords/create-concept): kw- classes only, like the picker. */
+.kw-create h3 { margin: 8px 0 4px; }
+.kw-create-name { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; gap: 8px; align-items: center; }
+.kw-create .kw-label { grid-template-columns: 90px minmax(0, 1fr); }
+.kw-create-wide { min-width: 0; }
+.kw-create-use { margin-inline-start: auto; flex: 0 0 auto; }
+.kw-create-link { display: flex; padding-block: 2px; word-break: break-all; }
+.kw-create .kw-picker-results a { color: var(--mud-palette-primary); font-size: 0.8125rem; }

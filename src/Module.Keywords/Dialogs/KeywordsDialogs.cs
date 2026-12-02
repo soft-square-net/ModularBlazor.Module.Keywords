@@ -16,6 +16,20 @@ public static class KeywordsDialogs
     /// </summary>
     public const string PickConcepts = "Module.Keywords/pick-concepts";
 
+    /// <summary>
+    /// Create a concept from a suggested name (Module.Seo's keyword suggestions, Module.Ai's), or reuse one already
+    /// there. Parameters <c>{ name: "القاهرة", language?: "ar", type?: "City", description?: "…" }</c> (<c>type</c> and
+    /// <c>description</c> are the caller's guesses: an AI's); result <c>{ ids: [id], concepts: [{ id, name, type, slug }],
+    /// created: bool }</c>, the same shape as <see cref="PickConcepts"/>' with <c>created</c> false when the editor chose
+    /// an existing concept. The server looks the name up on Wikidata (sameAs candidates with English and Arabic labels
+    /// and Wikipedia articles) and the editor confirms one, or none, before anything is created. Needs
+    /// <c>keywords.manage</c>; without it the dialog says so and shows the name to copy. Nothing when cancelled.
+    /// </summary>
+    public const string CreateConcept = "Module.Keywords/create-concept";
+
+    /// <summary>What <see cref="CreateConcept"/> answers.</summary>
+    public sealed record CreatedConcept(List<string> Ids, List<PickedConcept> Concepts, bool Created);
+
     /// <summary>What <see cref="PickConcepts"/> answers.</summary>
     public sealed record Picked(List<string> Ids, List<PickedConcept> Concepts);
 

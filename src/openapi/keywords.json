@@ -330,6 +330,90 @@
         }
       }
     },
+    "/api/keywords/concepts/new": {
+      "get": {
+        "tags": [
+          "Concepts"
+        ],
+        "summary": "Before creating a concept from a suggested name: the concepts with a name like it or linking to the same Wikidata item (to reuse), and the sameAs candidates Wikidata gives for it (labels in English and Arabic, Wikipedia articles, a type guess).",
+        "operationId": "Keywords_PrepareNewConcept",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lookUp",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewConceptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/keywords/concepts/from-name": {
+      "post": {
+        "tags": [
+          "Concepts"
+        ],
+        "summary": "Create a concept from a suggested name: the name is its preferred label in the language, with the other names, sameAs links and type confirmed. 409 when a concept has the same name or links to one of these links, unless allowDuplicate.",
+        "operationId": "Keywords_CreateConceptFromName",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewConceptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/keywords/concepts/{id}/retire": {
       "post": {
         "tags": [
@@ -776,6 +860,57 @@
           }
         }
       },
+      "ExistingConceptDto": {
+        "required": [
+          "id",
+          "name",
+          "type",
+          "slug",
+          "description",
+          "score",
+          "sameName",
+          "sameItem",
+          "sameAs"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "sameName": {
+            "type": "boolean"
+          },
+          "sameItem": {
+            "type": "boolean"
+          },
+          "sameAs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "LabelKind": {
         "enum": [
           "Preferred",
@@ -800,6 +935,197 @@
           },
           "kind": {
             "$ref": "#/components/schemas/LabelKind"
+          }
+        }
+      },
+      "NewConceptDto": {
+        "required": [
+          "name",
+          "language",
+          "type",
+          "existing",
+          "lookup"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExistingConceptDto"
+            }
+          },
+          "lookup": {
+            "$ref": "#/components/schemas/SameAsLookupDto"
+          }
+        }
+      },
+      "NewConceptRequest": {
+        "required": [
+          "name",
+          "language",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "sameAs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "labels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LabelValue"
+            }
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "allowDuplicate": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "SameAsCandidateDto": {
+        "required": [
+          "id",
+          "url",
+          "label",
+          "description",
+          "labels",
+          "descriptions",
+          "links",
+          "type",
+          "conceptId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "descriptions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SameAsLink"
+            }
+          },
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "conceptId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "SameAsLink": {
+        "required": [
+          "site",
+          "language",
+          "title",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "SameAsLookupDto": {
+        "required": [
+          "source",
+          "answered",
+          "problem",
+          "candidates"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "answered": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SameAsCandidateDto"
+            }
           }
         }
       },
