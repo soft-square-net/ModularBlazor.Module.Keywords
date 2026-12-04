@@ -4,7 +4,9 @@
 
 @*
   Dialog "Module.Keywords/pick-concepts" (see KeywordsDialogs.PickConcepts): search the tenant's concepts in any
-  language and choose one or more; a name that is not there yet can be added on the spot (keywords.manage).
+  language and choose one or more; a name that is not there yet can be added on the spot (keywords.manage). The
+  language filter (All / العربية / English) keeps the concepts named in that language, matches the search on those
+  names (GET /concepts?nameLanguage=) and shows them in it.
     parameters  { multiple?: bool, selected?: [ids], type?: string, language?: string, exclude?: [ids],
                   suggestions?: [names] }
     result      { ids: [...], items: [{ id, text, detail }], concepts: [{ id, name, type, slug }] }
@@ -33,6 +35,12 @@
         </select>
       </div>
     }
+    <div class="mud-input-wrapper mud-input-wrapper--dense mud-input-wrapper--select kw-picker-language">
+      <select class="mud-input-slot" @bind="_nameLanguage" @bind:after="SearchAsync" aria-label="@L["Names in"]">
+        <option value="">@L["All languages"]</option>
+        @foreach (var option in NameLanguages) { <option value="@option.Code" lang="@option.Code">@option.Name</option> }
+      </select>
+    </div>
   </form>
 
   @if (_suggestions.Count > 0)
@@ -125,6 +133,9 @@
 
   private const int PageSize = 20;
 
+  /// <summary>The languages the filter offers, each named in itself.</summary>
+  private static readonly (string Code, string Name)[] NameLanguages = [("ar", "العربية"), ("en", "English")];
+
   private bool _multiple;
   private string? _fixedType;
   private string? _language;
@@ -135,6 +146,7 @@
   private readonly List<ConceptSummaryDto> _selected = [];
   private string _query = "";
   private string _type = "";
+  private string _nameLanguage = "";
   private string _newType = "Thing";
   private string _newLanguage = "en";
   private int _more;
@@ -164,6 +176,11 @@
 
   private static int Number(string? id) => int.TryParse(id, out var n) ? n : 0;
 
+  /// <summary>The language names are shown in: the filter's, else the caller's.</summary>
+  private string? ShownLanguage => _nameLanguage.Length > 0 ? _nameLanguage : _language;
+
+  private bool InNameLanguage(string language) => language == _nameLanguage || language.StartsWith(_nameLanguage + "-", StringComparison.Ordinal);
+
   private async Task SearchAsync()
   {
     var number = ++_searchNumber;
@@ -174,10 +191,12 @@
     IReadOnlyList<ConceptSummaryDto> matched = [];
     await RunAsync(async () =>
     {
-      page = await Api.ListConceptsAsync(1, PageSize, query.Length > 0 ? query : null, type, _language, false);
+      page = await Api.ListConceptsAsync(1, PageSize, query.Length > 0 ? query : null, type, ShownLanguage, false,
+        _nameLanguage.Length > 0 ? _nameLanguage : null);
       if (suggested) matched = await MatchedAsync(query, type);
     }, toast: false);
     if (number != _searchNumber || page is null) return; // a newer search is on its way
+    if (_nameLanguage.Length > 0) _newLanguage = _nameLanguage; // a name added now is in the language looked in
     var found = page.Items.Select(c => c.Id).ToHashSet();
     _results = [.. matched.Where(c => !found.Contains(c.Id)).Concat(page.Items).Where(c => !_exclude.Contains(c.Id))];
     _more = Math.Max(0, page.Total - page.Items.Count);
@@ -194,9 +213,11 @@
   /// <summary>The concepts POST /concepts/match finds for a suggested name, best first, as the list shows them.</summary>
   private async Task<IReadOnlyList<ConceptSummaryDto>> MatchedAsync(string name, string? type)
   {
-    var terms = await Api.MatchConceptsAsync(new ConceptMatchRequest { Terms = [name], Language = _language, Type = type });
+    var terms = await Api.MatchConceptsAsync(new ConceptMatchRequest { Terms = [name], Language = ShownLanguage, Type = type });
     var ids = terms.SelectMany(t => t.Matches).Select(m => m.Id).Distinct().ToList();
-    return ids.Count == 0 ? [] : await Api.LookupConceptsAsync(ids, _language);
+    if (ids.Count == 0) return [];
+    var found = await Api.LookupConceptsAsync(ids, ShownLanguage);
+    return _nameLanguage.Length == 0 ? found : [.. found.Where(c => c.Languages.Any(InNameLanguage))];
   }
 
   private void Toggle(ConceptSummaryDto concept)

@@ -77,6 +77,26 @@ public sealed class EfRepositoryConcepts : IDisposable
     }
 
     [Fact]
+    public async Task NameLanguageKeepsTheConceptsNamedInItAndSearchesThoseNames()
+    {
+        await AddAsync("City", "acme", new LabelValue("en", "Cairo"), new LabelValue("ar", "القاهرة"));
+        await AddAsync("City", "acme", new LabelValue("en-gb", "Alexandria"));
+        await AddAsync("Thing", "acme", new LabelValue("ar", "كرة القدم"));
+
+        await using var context = _database.For("acme");
+        var concepts = new EfRepository<Concept>(context);
+        async Task<string[]> Names(string? search, string language) =>
+            [.. (await concepts.ListAsync(new ConceptsPageSpec(1, 10, search, nameLanguage: language), Ct)).Select(c => c.Name).Order(StringComparer.Ordinal)];
+
+        (await Names(null, "ar")).ShouldBe(["Cairo", "كرة القدم"]);
+        (await Names(null, "en")).ShouldBe(["Alexandria", "Cairo"]); // en takes en-gb too
+        (await Names("قاهرة", "ar")).ShouldBe(["Cairo"]);              // part of an Arabic name
+        (await Names("cairo", "ar")).ShouldBeEmpty();                 // its English name is not looked at
+        (await Names("cairo", "en")).ShouldBe(["Cairo"]);
+        (await concepts.CountAsync(new ConceptsPageSpec(1, 1, nameLanguage: "ar"), Ct)).ShouldBe(2);
+    }
+
+    [Fact]
     public async Task MatchTurnsNamesIntoConceptsOfTheTenant()
     {
         var cairo = await AddAsync("City", "acme", new LabelValue("en", "Cairo"), new LabelValue("ar", "القاهرة"));

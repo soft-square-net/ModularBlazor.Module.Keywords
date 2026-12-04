@@ -4,18 +4,22 @@ using soft.square.net.WebApi.Modules.Keywords.UseCases.Concepts;
 
 namespace soft.square.net.WebApi.Modules.Keywords.Web.Concepts;
 
-/// <summary>GET /concepts?page=&amp;pageSize=&amp;search=&amp;type=&amp;language=&amp;includeRetired=: one page of concepts by name.</summary>
+/// <summary>
+/// GET /concepts?page=&amp;pageSize=&amp;search=&amp;type=&amp;language=&amp;includeRetired=&amp;nameLanguage=: one page of concepts
+/// by name. nameLanguage (ar, en) keeps the concepts named in that language and matches the search on those names.
+/// </summary>
 public sealed class List : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder concepts) =>
         concepts.MapGet("/", HandleAsync)
             .RequirePermission(KeywordsPermissions.Read)
             .WithName("Keywords_ListConcepts")
-            .WithSummary("One page of concepts by name; search matches any label (case, accents and Arabic letter forms ignored) or the slug.");
+            .WithSummary("One page of concepts by name; search matches any label (case, accents and Arabic letter forms ignored) or the slug, or with nameLanguage only the names in that language.");
 
     private static async Task<Results<Ok<ConceptPage>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct,
-        int page = 1, int pageSize = 20, string? search = null, string? type = null, string? language = null, bool includeRetired = false) =>
-        (await sender.Send(new ListConceptsQuery(page, pageSize, search, type, language, includeRetired), ct)).ToOkResult();
+        int page = 1, int pageSize = 20, string? search = null, string? type = null, string? language = null, bool includeRetired = false,
+        string? nameLanguage = null) =>
+        (await sender.Send(new ListConceptsQuery(page, pageSize, search, type, language, includeRetired, nameLanguage), ct)).ToOkResult();
 }
 
 /// <summary>GET /concepts/lookup?ids=1&amp;ids=2&amp;language=: the concepts with these ids, in that order.</summary>

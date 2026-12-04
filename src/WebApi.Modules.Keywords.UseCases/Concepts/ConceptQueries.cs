@@ -7,10 +7,11 @@ namespace soft.square.net.WebApi.Modules.Keywords.UseCases.Concepts;
 /// <summary>
 /// One page of the tenant's concepts by name. <paramref name="Search"/> matches any label (case, accents and Arabic
 /// letter forms ignored) or the slug; <paramref name="Type"/> keeps one schema.org type; names come in
-/// <paramref name="Language"/> when the concept has one in it.
+/// <paramref name="Language"/> when the concept has one in it. <paramref name="NameLanguage"/> keeps the concepts named
+/// in that language, and the search then matches those names only (a picker's "Arabic names" filter).
 /// </summary>
 public sealed record ListConceptsQuery(int Page = 1, int PageSize = 20, string? Search = null, string? Type = null,
-    string? Language = null, bool IncludeRetired = false) : IQuery<Result<ConceptPage>>;
+    string? Language = null, bool IncludeRetired = false, string? NameLanguage = null) : IQuery<Result<ConceptPage>>;
 
 public sealed class ListConceptsHandler(IReadRepository<Concept> concepts, IOptions<KeywordsOptions> options)
     : IQueryHandler<ListConceptsQuery, Result<ConceptPage>>
@@ -22,7 +23,14 @@ public sealed class ListConceptsHandler(IReadRepository<Concept> concepts, IOpti
         if (query.Type is { Length: > 0 } type && ConceptTypes.Find(type) is null)
             return Result<ConceptPage>.Invalid(new ValidationError(nameof(query.Type), $"'{type}' is not a concept type."));
 
-        var spec = new ConceptsPageSpec(query.Page, query.PageSize, query.Search, query.Type, query.IncludeRetired);
+        string? nameLanguage = null;
+        if (!string.IsNullOrWhiteSpace(query.NameLanguage))
+        {
+            try { nameLanguage = ConceptRules.CheckLanguage(query.NameLanguage); }
+            catch (DomainException e) { return Result<ConceptPage>.Invalid(new ValidationError(nameof(query.NameLanguage), e.Message)); }
+        }
+
+        var spec = new ConceptsPageSpec(query.Page, query.PageSize, query.Search, query.Type, query.IncludeRetired, nameLanguage);
         var items = await concepts.ListAsync(spec, ct);
         var total = await concepts.CountAsync(spec, ct); // counts without the paging
         return new ConceptPage([.. items.Select(c => ConceptSummaryDto.From(c, query.Language))], query.Page, query.PageSize, total);

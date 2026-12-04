@@ -37,16 +37,27 @@ public sealed class SlugsLikeSpec : Specification<Concept, string>
 
 /// <summary>
 /// One page of concepts by name, untracked, with their labels. <paramref name="search"/> matches any label's search
-/// key (<see cref="TextKey"/>: case, accents and Arabic forms folded), or the slug. <c>CountAsync</c> with the same
-/// specification ignores the paging, so it gives the total.
+/// key (<see cref="TextKey"/>: case, accents and Arabic forms folded), or the slug. <paramref name="nameLanguage"/>
+/// (<c>ar</c>, <c>en</c>) keeps the concepts with a name in that language (<c>en</c> takes <c>en-gb</c> too), and then
+/// <paramref name="search"/> matches those names only, not the slug. <c>CountAsync</c> with the same specification
+/// ignores the paging, so it gives the total.
 /// </summary>
 public sealed class ConceptsPageSpec : Specification<Concept>
 {
-    public ConceptsPageSpec(int page, int pageSize, string? search = null, string? type = null, bool includeRetired = false)
+    public ConceptsPageSpec(int page, int pageSize, string? search = null, string? type = null, bool includeRetired = false,
+        string? nameLanguage = null)
     {
         if (!includeRetired) Query.Where(c => c.Status == ConceptStatus.Active);
         if (!string.IsNullOrWhiteSpace(type)) Query.Where(c => c.Type == type);
-        if (TextKey.For(search) is { Length: > 0 } key)
+        var key = TextKey.For(search);
+        if (!string.IsNullOrWhiteSpace(nameLanguage))
+        {
+            var language = nameLanguage.Trim().ToLowerInvariant();
+            var region = language + "-";
+            Query.Where(c => c.Labels.Any(l => (l.Language == language || l.Language.StartsWith(region))
+                && (key.Length == 0 || l.SearchKey.Contains(key))));
+        }
+        else if (key.Length > 0)
         {
             var slug = search!.Trim().ToLowerInvariant();
             Query.Where(c => c.Labels.Any(l => l.SearchKey.Contains(key)) || c.Slug.Contains(slug));
