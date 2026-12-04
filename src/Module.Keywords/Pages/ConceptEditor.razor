@@ -135,6 +135,12 @@
               {
                 <a href="@($"https://www.wikidata.org/w/index.php?search={Uri.EscapeDataString(search)}")" target="_blank" rel="noopener">@L["Find it on Wikidata"]</a>
               }
+              @if (WikipediaSearch() is { } wiki)
+              {
+                <span aria-hidden="true"> · </span>
+                <a href="@($"https://{wiki.Language}.wikipedia.org/w/index.php?search={Uri.EscapeDataString(wiki.Name)}")" target="_blank" rel="noopener"
+                   hreflang="@wiki.Language">@L["Find it on Wikipedia"]</a>
+              }
             </div>
           </div>
           <div class="mud-input-control">
@@ -268,6 +274,18 @@
   private void Changed() { } // re-renders on any edit, for the "save to update" hint
 
   private string? FirstName() => _labels.FirstOrDefault(l => l.Text.Trim().Length > 0)?.Text.Trim();
+
+  // Wikipedia is one site per language: search the one in the page's language with the concept's name in it, else the
+  // one of the first name. The host comes from the language's primary subtag ("en-GB" -> en), letters only.
+  private (string Language, string Name)? WikipediaSearch()
+  {
+    static string Primary(string tag) => tag.Trim().Split('-')[0].ToLowerInvariant();
+    var named = _labels.Where(l => l.Text.Trim().Length > 0 && Primary(l.Language) is { Length: >= 2 and <= 3 } p && p.All(char.IsAsciiLetterLower)).ToList();
+    var ui = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    var pick = named.Where(l => Primary(l.Language) == ui).OrderBy(l => l.Kind == LabelKind.Preferred ? 0 : 1).FirstOrDefault()
+               ?? named.FirstOrDefault();
+    return pick is null ? null : (Primary(pick.Language), pick.Text.Trim());
+  }
 
   private void AddLabel(LabelKind kind)
   {
