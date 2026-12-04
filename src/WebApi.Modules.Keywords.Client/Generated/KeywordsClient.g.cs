@@ -34,11 +34,11 @@ namespace soft.square.net.WebApi.Modules.Keywords.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// One page of concepts by name; search matches any label (case, accents and Arabic letter forms ignored) or the slug.
+        /// One page of concepts by name; search matches any label (case, accents and Arabic letter forms ignored) or the slug, or with nameLanguage only the names in that language.
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="KeywordsApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<ConceptPage> ListConceptsAsync(int? page = null, int? pageSize = null, string? search = null, string? type = null, string? language = null, bool? includeRetired = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<ConceptPage> ListConceptsAsync(int? page = null, int? pageSize = null, string? search = null, string? type = null, string? language = null, bool? includeRetired = null, string? nameLanguage = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <returns>Created</returns>
@@ -146,11 +146,11 @@ namespace soft.square.net.WebApi.Modules.Keywords.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// One page of concepts by name; search matches any label (case, accents and Arabic letter forms ignored) or the slug.
+        /// One page of concepts by name; search matches any label (case, accents and Arabic letter forms ignored) or the slug, or with nameLanguage only the names in that language.
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="KeywordsApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<ConceptPage> ListConceptsAsync(int? page = null, int? pageSize = null, string? search = null, string? type = null, string? language = null, bool? includeRetired = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<ConceptPage> ListConceptsAsync(int? page = null, int? pageSize = null, string? search = null, string? type = null, string? language = null, bool? includeRetired = null, string? nameLanguage = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             var client_ = _httpClient;
             var disposeClient_ = false;
@@ -189,6 +189,10 @@ namespace soft.square.net.WebApi.Modules.Keywords.Client
                     if (includeRetired != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("includeRetired")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(includeRetired, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (nameLanguage != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("nameLanguage")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(nameLanguage, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
                     }
                     urlBuilder_.Length--;
 

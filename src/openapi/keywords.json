@@ -16,7 +16,7 @@
         "tags": [
           "Concepts"
         ],
-        "summary": "One page of concepts by name; search matches any label (case, accents and Arabic letter forms ignored) or the slug.",
+        "summary": "One page of concepts by name; search matches any label (case, accents and Arabic letter forms ignored) or the slug, or with nameLanguage only the names in that language.",
         "operationId": "Keywords_ListConcepts",
         "parameters": [
           {
@@ -64,6 +64,13 @@
             "schema": {
               "type": "boolean",
               "default": false
+            }
+          },
+          {
+            "name": "nameLanguage",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],

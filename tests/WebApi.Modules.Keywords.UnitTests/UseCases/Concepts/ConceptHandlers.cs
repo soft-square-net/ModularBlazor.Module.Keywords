@@ -118,6 +118,7 @@ public class ConceptHandlers
 
         (await handler.Handle(new ListConceptsQuery(PageSize: 51), Ct)).Status.ShouldBe(ResultStatus.Invalid);
         (await handler.Handle(new ListConceptsQuery(Type: "Footballer"), Ct)).Status.ShouldBe(ResultStatus.Invalid);
+        (await handler.Handle(new ListConceptsQuery(NameLanguage: "Arabic!"), Ct)).Status.ShouldBe(ResultStatus.Invalid);
     }
 
     [Fact]
