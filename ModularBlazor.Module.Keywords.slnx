@@ -8,6 +8,7 @@
     <Project Path="src/Module.Keywords/Module.Keywords.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Module.Keywords.Tests/Module.Keywords.Tests.csproj" />
     <Project Path="tests/WebApi.Modules.Keywords.UnitTests/WebApi.Modules.Keywords.UnitTests.csproj" />
     <Project Path="tests/WebApi.Modules.Keywords.IntegrationTests/WebApi.Modules.Keywords.IntegrationTests.csproj" />
   </Folder>

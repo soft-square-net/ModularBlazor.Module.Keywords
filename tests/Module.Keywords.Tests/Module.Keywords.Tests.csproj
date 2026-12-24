@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests of the Blazor client module's own components (the pick-concepts dialog), rendered without a browser or a host. -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- The client SDK the host provides to client modules (the module's pages compile against it). -->
+  <ItemGroup>
+    <PackageReference Include="soft.square.net.ModularBlazor.Abstractions" Version="$(ModularBlazorPlatformVersion)" />
+    <PackageReference Include="bunit" Version="2.15.2" />
+    <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.0" />
+    <!-- The pages' base class catches its AccessTokenNotAvailableException; the host provides it at run time. -->
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Module.Keywords\Module.Keywords.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Keywords.Client\WebApi.Modules.Keywords.Client.csproj" />
+  </ItemGroup>
+
+</Project>

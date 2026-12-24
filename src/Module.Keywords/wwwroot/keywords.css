@@ -44,6 +44,7 @@
 .kw-picker-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .kw-picker-results li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .kw-picker-results li:hover { background: var(--mud-palette-action-default-hover, rgba(127,127,127,.12)); }
+.kw-picker-results li:focus-visible { outline: 2px solid var(--mud-palette-primary, currentColor); outline-offset: -2px; }
 .kw-picker-results li.kw-on { background: var(--mud-palette-primary-hover, rgba(89,74,226,.12)); }
 .kw-picker-name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .kw-picker-description { flex-basis: 100%; font-size: 0.8125rem; }

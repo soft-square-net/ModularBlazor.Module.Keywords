@@ -83,7 +83,7 @@ Other client modules open it with `IModuleDialogs.ShowAsync("Module.Keywords/pic
 
 ```
 parameters  { multiple?: bool, selected?: ["1"], type?: "Place", language?: "ar", exclude?: ["7"],
-              suggestions?: ["القاهرة", "Messi"] }
+              suggestions?: ["القاهرة", "Messi"], search?: "القاهرة" }
 result      { ids: ["1", "4"], items: [{ id, text, detail }], concepts: [{ id, name, type, slug }] }
             in the order chosen; nothing when cancelled
 ```
@@ -91,7 +91,12 @@ result      { ids: ["1", "4"], items: [{ id, text, detail }], concepts: [{ id, n
 The dialog provides `picker:keyword` and `picker:concept` (`PickerCapabilities`), so a caller that only needs "a keyword
 picker" finds it without naming this module: `Dialogs.FindProvider(PickerCapabilities.Keyword)` or
 `Dialogs.PickAsync(PickerCapabilities.Keyword, new PickerParameters(Multiple: true))`. `items` is the platform's picker
-shape (text = the name, detail = the schema.org type), next to `concepts`.
+shape (text = the name, detail = the schema.org type), next to `concepts`. Found this way, it is offered only to people
+with `keywords.read`.
+
+`search` (`PickerParameters.Search`) is searched for as the dialog opens: the platform's rich text editor passes the
+selected words, for its keyword link button. They are matched like a clicked suggestion, and the user may change them.
+By keyboard: Down goes from the search box to the results, Up and Down move between them, Enter or Space chooses.
 
 It searches in any language, shows each concept's other names, and lets a `keywords.manage` user add a missing name as
 a new concept on the spot. `suggestions` (at most 20 names, an AI's keywords for instance) are shown as chips above
